@@ -1,0 +1,14 @@
+{
+  "title": "Starter module",
+  "intro": "Write a die like [d20] or [2d6+1] in your action and it is rolled when you send it.",
+  "turns": "Turns this session",
+  "lastRoll": "Last roll",
+  "rolled": "Dice rolled in your actions",
+  "rollButton": "Roll a {die}",
+  "fillButton": "Put [{die}] in my action",
+  "windowButton": "Show my rolls",
+  "barButton": "Hide the bar",
+  "barShow": "Show the bar",
+  "windowTitle": "My rolls this session",
+  "noRolls": "No rolls yet."
+}

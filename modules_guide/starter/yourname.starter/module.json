@@ -1,0 +1,13 @@
+{
+  "id": "yourname.starter",
+  "title": "Starter module",
+  "about": "A small example for Voyage+ module makers: dice in your action, a card, a bar and a note in the save.",
+  "author": "Your Name",
+  "version": "1.0.0",
+  "api": 1,
+  "who": "creator",
+  "worlds": [],
+  "uses": ["save.read", "save.edit", "line", "panel", "action", "files", "slots.bar", "slots.window"],
+  "entry": "main.js",
+  "files": ["main.js", "words.json"]
+}
