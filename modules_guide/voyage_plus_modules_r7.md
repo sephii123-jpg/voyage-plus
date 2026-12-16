@@ -1,8 +1,10 @@
 # Voyage+ modules from other creators: the guide
 
-For Voyage+ from plan v510 (December 12 2026), tools version 1 (`"api": 1` in module.json). Fifth edition, for
-Voyage+ 1.0.2 and newer (December 13 2026): a module can get its updates from its creator's own address (A5 for
-players, C17 for module makers, the tool `module_update.js` next to this file). Third edition: Voyage+ sets no
+For Voyage+ from plan v510 (December 12 2026), tools version 1 (`"api": 1` in module.json). Seventh edition
+(December 16 2026), for Voyage+ 1.1 (1.1.0): C18 sets up an install from a link step by step, for module makers and
+world makers. Sixth edition (December 15 2026): a module can be installed from a link (A3), and a world can name
+where its modules are found, so a player who lacks one gets a **Get it** button (B2, B3; C17 for module makers). Fifth edition, for Voyage+ 1.0.2 and newer (December 13 2026): a module can get its updates from its
+creator's own address (A5 for players, C17 for module makers, the tool `module_update.js` next to this file). Third edition: Voyage+ sets no
 size limit of its own any more; C2a says what size costs and what to keep. Second edition: modules for every
 world are the Voyage+ team's choice (C15).
 Three parts: **A** for players, **B** for world makers, **C** for module makers. Part **D** walks through the
@@ -12,7 +14,7 @@ starter module in `starter\` next to this file.
 
 A module is a small program made by someone other than the Voyage+ team. It adds something to Voyage: dice in the
 action box, a calendar, a reputation tracker, a whole set of rules for one world. A player adds it to Voyage+ from a
-folder or a .zip. It runs only in worlds that ask for it, and only with the tools it says it needs.
+folder, a .zip or a link. It runs only in worlds that ask for it, and only with the tools it says it needs.
 
 Voyage+'s own engine, its D&D module and its rule packs are not part of this. A module gets a fixed set of public
 tools (part C), and nothing else of Voyage+.
@@ -41,7 +43,8 @@ restart the browser).
 ## A3. Install a module
 
 1. Open the Voyage+ options page (the **Options** button at the top of the side panel).
-2. Under **Modules from other creators**, click **Install from a folder** or **Install from a .zip**.
+2. Under **Modules from other creators**, click **Install from a folder** or **Install from a .zip**. Or paste the
+   module's address into the box and click **Check link** (below).
 3. Voyage+ checks the module and shows what it is before anything is installed:
    - its name, version and author;
    - where it runs: *Runs only in worlds that use it*, or *Works in every world* for a module the Voyage+ team has
@@ -53,6 +56,19 @@ restart the browser).
 4. Click **Install**, or **Cancel**.
 
 A module starts in your next game. If a Voyage tab is open, reload it (F5).
+
+**From a link** (Voyage+ 1.1 and newer). The address is the module's page on GitHub, like `github.com/tom/calendar`.
+Its creator gives it to you. **Check link** installs nothing. It looks the address up and shows the same card, with the address as a link
+you can open, or it says what is wrong with the address. The card is how you know the link is right: it names the
+module, its author and its version. This works only for a module whose creator publishes it for Voyage+ there. For
+any other module you get a .zip. A module installed from a link is as trustworthy as the address: make sure it is
+the creator's.
+
+**From a world.** A world can name where its modules are found. If you lack one, the notice on the Voyage page has
+a button, **Get it**. It opens the options page with the address filled in and the card showing. In this case
+Voyage+ has also checked that the download is signed by the creator the world's maker named; the card says so.
+Nothing is installed until you click **Install**. After that your Voyage tab is reloaded, never in the middle of a
+turn.
 
 ## A4. Where a module runs
 
@@ -105,6 +121,8 @@ and lets it use only the tools it listed, but it cannot stop a module from readi
 
 - Install modules only from creators you trust, and only from where the creator shares them.
 - Read the "It can" list before you click Install. A dice module that asks to send actions as you is odd.
+- **Get it** on a world's notice only opens the install card. A world cannot install anything by itself. Read the
+  card as you would for any other module.
 - **Checked** means the Voyage+ team read that exact version. A new version loses the badge until it is
   checked again.
 
@@ -132,7 +150,8 @@ Voyage+ settings for this world. Players need Voyage+ to use them.
 {
   "voyagePlus": 1,
   "modules": {
-    "tom.calendar": { "need": "1.2.0", "title": "Calendar", "author": "Tom" },
+    "tom.calendar": { "need": "1.2.0", "title": "Calendar", "author": "Tom",
+                      "update": { "from": "github:tom/calendar", "key": "<Tom's public key>" } },
     "ann.music": { "optional": true, "title": "Music", "author": "Ann" },
     "yourname.starter": { "die": "d12" }
   }
@@ -148,6 +167,7 @@ Voyage+ settings for this world. Players need Voyage+ to use them.
 | `optional` | `true`: the world works without it. A player without it gets everything else, and the side panel says *This world can also use <name>. You do not have it.* Without this key the module is required. |
 | `everyone` | `true`: every player needs it, also a player who joins someone else's game (for a module with a part for joined players). Without it, only the host needs it. |
 | `title`, `author` | The name and author to show to a player who does not have the module yet. |
+| `update` | Where a player who lacks the module can get it: the module's own update block, `{"from": "github:owner/repository", "key": "..."}`. You do not type it: on your options page, **Copy for a world** on the module's line copies the module's whole entry for your settings, this block included. The notice then names the address and has a **Get it** button (B3). Only a GitHub repository counts, and only with the key: with it, Voyage+ refuses a download that is not signed by that maker. |
 | any other key | Settings for the module itself. The module reads them as `ctx.config` (above: `"die": "d12"`). The module's maker says which keys it reads. |
 
 ## B3. What happens when a player lacks a module
@@ -157,6 +177,19 @@ Voyage+ settings for this world. Players need Voyage+ to use them.
 | The host lacks it | A notice on the page. The world's own Voyage+ features stay off. | Everything else runs. The side panel lists it as missing. |
 | A joined player lacks it | Nothing: the host's copy does the work. With `"everyone": true`: the notice, for that player. | Nothing. |
 | An older version than `need` | Treated as missing, with the versions named. | The same, as optional. |
+
+With `update` in the module's entry, the notice says *Its maker says to get it from github.com/tom/calendar.* and
+has a button, **Get it**. The button opens the player's options page with the install card for that module. The
+player clicks **Install** there, and the Voyage tab is reloaded. Without `update`, the notice tells the player to add
+the module on the options page, and the player has to find it.
+
+`update` is a reserved key, like `need` and `title`. A module still sees the whole entry as `ctx.config`.
+
+**Checking it.** You have the module yourself, so you never see that notice or its button. Open your world instead
+and look at the module's line in the side panel's list of modules. When your settings name the address and the key
+of the copy you have, it says *A player who lacks it gets it from github.com/tom/calendar.* If the address or the
+key differs, or the block cannot be read, the line says what is wrong, in the colour of a warning. The module runs
+either way; only players who lack it are affected.
 
 ## B4. Games with more than one player
 
@@ -563,7 +596,9 @@ size          no limit of Voyage+'s own; Chrome's ceiling 64 MB as JSON; text fi
 per call      save.edit 500 edits | files.write 2,000,000 | files.append 200,000 | line.release 4,000
               sendLine 2,000 | sendChat 2,000 | log 500  (characters)
 world         "Voyage+ Settings" trait: {"voyagePlus": 1, "modules": {"author.module": true | {need, optional,
-              everyone, title, author, ...your keys}}}
+              everyone, title, author, update {from, key}, ...your keys}}}
+link          keygen once | update block | make, check | GitHub release marked Latest | Check link | Copy for a
+              world | Get it (C17, C18)
 ```
 
 ## C17. Updates from your own address
@@ -607,6 +642,14 @@ it, `module_update.js`, is next to this file. It needs Node 16 or newer and noth
 
 3. Hand this version out the usual way, as a .zip or a folder. Updates reach the players who installed a version
    that has the block.
+4. From the first release you publish (the three files of "Each new version", below), players can also install the
+   module from a link: they paste your repository's address (`github.com/you/calendar`) on their options page. Say
+   the address on your module's page. Voyage+ installs from a link only what your address holds, signed with the key
+   the module carries, and only a module that names this same address in its update block.
+5. World makers put your update block into their world's entry for your module with one click: **Copy for a
+   world** on your module's line on their options page (B2). A player who lacks your module then gets a **Get it**
+   button, and Voyage+ takes that first install only if it is signed with your key. Only a
+   `github:owner/repository` address works there, not a folder on a website.
 
 With an update block, `version` has to be numbers with dots, four at most (`1.2.0`, `2.0.0.1`).
 
@@ -665,13 +708,101 @@ With an update block, `version` has to be numbers with dots, four at most (`1.2.
 - A release is the three files of one `make`. Never replace one of them alone.
 - After `make`, run `check`, and stop if it fails.
 
+## C18. Install from a link: the setup, step by step
+
+This chapter puts the pieces of A3, B2 and C17 in order: what you do once, so that players can install your module by
+pasting one address, and so that a world can offer it with a **Get it** button. It needs Voyage+ 1.1 or newer on the
+player's side. Install by hand (a folder or a .zip) keeps working for everyone.
+
+### What you need
+
+- Your module, with an id that names you and the module, like `you.calendar` (C2).
+- A public repository on GitHub for it, like `github.com/you/calendar`. One repository per module.
+- Node 16 or newer, and `module_update.js` from the folder next to this guide.
+
+### For a module maker: once
+
+1. **Make your signing key**, in a folder outside the module:
+
+       node module_update.js keygen ../calendar_keys
+
+   Keep `module_key_private.pem` to yourself, with a copy somewhere safe. It never goes into the module, a zip, the
+   repository or a chat. If you lose it, players have to install a new version by hand.
+2. **Add the update block** to module.json. `from` is your repository, `key` is the one line of
+   `module_key_public.txt`:
+
+       "update": {
+         "from": "github:you/calendar",
+         "key": "<the one line of module_key_public.txt>"
+       }
+
+   Add `"auto": true` if players may let it update by itself. `version` has to be numbers with dots, four at most
+   (`1.0.0`).
+3. **Check the module** on your own Voyage+: install it from its folder (A3) and play a turn in a world that uses it.
+
+### For a module maker: each version you publish
+
+1. Raise `version` in module.json (the first one can stay `1.0.0`).
+2. **Make the release files** into a new, empty folder, then **check** them:
+
+       node module_update.js make calendar ../calendar_release_1.0.0 --key ../calendar_keys/module_key_private.pem --notes "First version"
+       node module_update.js check ../calendar_release_1.0.0 --key ../calendar_keys/module_key_public.txt
+
+   The folder now holds three files: `you.calendar-1.0.0.zip`, `module-update.json` and `module-update.json.sig`.
+3. **Publish them on GitHub.** On your repository's page: **Releases**, **Draft a new release**, a new tag such as
+   `v1.0.0`, attach the three files, and **Publish release**. Leave "Set as a pre-release" unticked: Voyage+ reads
+   only the release GitHub marks **Latest**, never a draft or a pre-release. Or, with GitHub's own command line
+   tool, in the release folder:
+
+       gh release create v1.0.0 you.calendar-1.0.0.zip module-update.json module-update.json.sig --repo you/calendar --notes "First version"
+
+4. **Try the link as a player would.** In a browser profile that has Voyage+ 1.1 and not your module, open the
+   options page, paste `github.com/you/calendar` into the box under **Modules from other creators** and click
+   **Check link**. The card has to name your module, your name and the version you just published. Click
+   **Install**, and play a turn in your test world (C12).
+5. **Give players the address.** Any page of the repository works too, with or without `https://`. Say on your
+   module's page that it is installed with **Check link** in Voyage+'s options.
+
+Players who installed a version with the update block also get each new version from the same releases (C17).
+
+### For a world maker: offer the module with Get it
+
+1. Install the module yourself, from its link or a .zip.
+2. On your options page, find the module's line and click **Copy for a world**. It copies the module's whole entry
+   for your settings: the id, the version you have as `need`, the title, the author and the update block. Type
+   nothing of it by hand. If your world also works with an older version, lower `need` yourself.
+3. Paste it under `"modules"` in your world's **Voyage+ Settings** trait (B1, B2), and save the world.
+4. A player without the module now sees the notice with the address and a **Get it** button. **Get it** opens the
+   options page with the card showing; nothing is installed until the player clicks **Install**.
+5. Check it in the game: with your world open, the module's line in the side panel's list of modules says *A
+   player who lacks it gets it from github.com/you/calendar.* when the entry matches your copy (B3). For the whole
+   way, use a second browser profile that has Voyage+ and not the module.
+
+Only a GitHub repository works for **Get it**. A module whose updates come from a folder on a website can still be
+installed from its link on the options page, but a world cannot offer it with **Get it**.
+
+### When the link does not work
+
+| What Voyage+ says | What to do |
+| :- | :- |
+| That is not an address Voyage+ can use. | Paste the repository's address, like `github.com/you/calendar`. |
+| The latest release at github.com/you/calendar has no Voyage+ module in it. | No release is published yet, or it is a draft or a pre-release, or the three files are not attached to it, or the repository is not public. |
+| The module at this address does not say where its updates come from, so it cannot be installed from a link. | Add the update block (once, step 2), make the release again and publish it. |
+| This module gets its updates from ..., not from the address you gave. | The module's `from` names another repository. Publish the release where `from` points, or correct `from` and make the release again. |
+| The download at github.com/you/calendar is not signed with the key it carries. | The release was signed with another key than the one in module.json, or a file changed after `make`. Make the release again with the matching private key. |
+| The update address sends Voyage+ on to another address. | The address forwards somewhere else: a renamed or moved repository, or a site that redirects. Use the address that answers itself. |
+| This module carries another key than the world names. | The world's entry holds another key than the module. Copy the entry again with **Copy for a world**. |
+| A world can name a GitHub repository only. | The module's update block names a folder on a website. **Get it** needs a `github:owner/repository` address; players can still install from the link on the options page. |
+
+If the link works and players are not offered a newer version later, C17's "When something goes wrong" has the causes.
+
 ---
 
 # Part D. The starter module
 
 `starter\yourname.starter\` (and `starter\yourname.starter.zip`) is a small, working module built only on the tools
 above. It was tested in a live game on December 6 2026. Copy it, rename it, and build from there.
-It has no update block: the key has to be your own. C17 says how to add one.
+It has no update block: the key has to be your own. C17 says how to add one, and C18 goes through it step by step.
 
 What it does:
 
