@@ -13,18 +13,30 @@
 //       https folder.
 //
 //   node module_update.js check <that folder> --key <module_key_public.txt, or the key itself>
-//       Checks the three files the way Voyage+ checks them before it takes an update.
+//       Checks the three files the way Voyage+ checks them before it takes an update, the module inside included.
 //
 // module.json needs this block before players can get updates (a version without it is updated by hand):
 //   "update": { "from": "github:owner/repository", "key": "<the line of module_key_public.txt>", "auto": true }
 // "from" can also be the https address of a folder, ending in "/". "auto" is optional: with true, the player is asked
 // once, when adding the module, whether it may update by itself.
+//
+// make and check also refuse what Voyage+ would refuse on a player's computer (Dec 22 2026): a wrong "api", a name in
+// "uses" that does not exist, a file that is not text, and the address of a repository's web page in "update.from".
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 
 const LIST = 'module-update.json';
 const ID_RE = /^[a-z0-9-]+\.[a-z][A-Za-z0-9]*$/, VER_RE = /^\d+(\.\d+){0,3}$/, KEY_RE = /^B[A-Za-z0-9+/]{86}=$/;
+// the tools a module can list, and the largest zip Voyage+ takes: the same as in Voyage+ (omods_read.js, omods_upd.js)
+const USES = ['save.read', 'save.edit', 'line', 'sendLine', 'panel', 'chat', 'action', 'files', 'slots.bar', 'slots.window'];
+const MAX_ZIP = 64 * 1024 * 1024 - 64 * 1024;
 const sha256 = b => crypto.createHash('sha256').update(b).digest('hex');
 const fail = m => { throw new Error(m); };
+
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+// some editors put an invisible mark (a BOM) before the first character. Voyage+ reads past it, so this does too
+const readJson = buf => { try { return JSON.parse(buf.toString('utf8').replace(/^\uFEFF/, '')); } catch (e) { return fail('module.json is not valid JSON: ' + e.message); } };
+// text in UTF-8 comes back byte for byte; a picture or a sound does not
+const isText = b => b.equals(Buffer.from(b.toString('utf8'), 'utf8'));
 
 const publicOf = key => {
   const j = (key && key.type === 'public' ? key : crypto.createPublicKey(key)).export({ format: 'jwk' });
@@ -73,33 +85,61 @@ function unzip(buf) {
   return out;
 }
 
+// "update.from". The address of a repository's web page is the usual slip: it reads like the address of a folder, but
+// no release file is ever at it, so players would never get an update. At github.com only these are folders of files:
+const GH_FILES = /^https:\/\/github\.com\/[^\/?#]+\/[^\/?#]+\/(?:releases\/latest\/download|releases\/download\/[^\/?#]+|raw\/[^?#]+)\/$/;
+function checkFrom(from) {
+  const bad = '"update.from" is "github:owner/repository" or the https address of a folder, ending in "/".';
+  if (typeof from !== 'string' || from.length > 300) fail(bad);
+  if (/^(?:https?:\/\/)?(?:www\.)?github\.com(?:\/|$)/i.test(from) && !GH_FILES.test(from)) {
+    const n = /github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})/i.exec(from);
+    fail('"update.from" is the address of a web page (' + from + '). No update would ever reach a player from there. Write "github:' + (n ? n[1] + '/' + n[2].replace(/\.git$/i, '') : 'owner/repository') + '" instead.');
+  }
+  const g = /^github:([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/.exec(from);
+  if (g) {
+    if (/^\.+$/.test(g[2])) fail(bad);
+    if (/\.git$/i.test(g[2])) fail('"update.from" ends in ".git" (' + from + '). No update would ever reach a player from there. Write "github:' + g[1] + '/' + g[2].replace(/\.git$/i, '') + '" instead.');
+    return;
+  }
+  let url = null;
+  try { url = new URL(from); } catch (e) {}
+  if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || !/\/$/.test(url.pathname) || url.href !== from) fail(bad);
+}
 function checkUpdateBlock(u) {
   if (!u || typeof u !== 'object' || Array.isArray(u)) fail('module.json has no "update" block. Add: "update": { "from": "github:owner/repository", "key": "<the line of module_key_public.txt>" }');
   for (const k of Object.keys(u)) if (['from', 'key', 'auto'].indexOf(k) < 0) fail('"update" does not know "' + k + '". It takes "from", "key" and "auto".');
   if (typeof u.key !== 'string' || !KEY_RE.test(u.key)) fail('"update.key" has to be your public key: the one line of module_key_public.txt.');
   if (u.auto !== undefined && typeof u.auto !== 'boolean') fail('"update.auto" is true or false.');
-  const bad = '"update.from" is "github:owner/repository" or the https address of a folder, ending in "/".';
-  if (typeof u.from !== 'string') fail(bad);
-  if (/^github:[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/.test(u.from)) return;
-  let url = null;
-  try { url = new URL(u.from); } catch (e) {}
-  if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || !/\/$/.test(url.pathname) || url.href !== u.from) fail(bad);
+  checkFrom(u.from);
 }
-function readModule(dir) {
-  const mj = path.join(dir, 'module.json');
-  if (!fs.existsSync(mj)) fail('There is no module.json in ' + dir + '.');
-  let m;
-  try { m = JSON.parse(fs.readFileSync(mj, 'utf8')); } catch (e) { fail('module.json is not valid JSON: ' + e.message); }
+// module.json, checked as Voyage+ checks it when a player installs the module. Returns the files it lists.
+function checkManifest(m) {
+  if (!isObj(m)) fail('module.json has to be a list of keys, between { and }.');
   if (typeof m.id !== 'string' || !ID_RE.test(m.id)) fail('The id has to name the author and the module, like "tom.calendar".');
+  if (m.api !== 1) fail('module.json needs "api": 1, the number 1 without quotes.');
   for (const k of ['title', 'author', 'version', 'entry']) if (typeof m[k] !== 'string' || !m[k]) fail('module.json needs "' + k + '".');
   if (!VER_RE.test(m.version)) fail('A module that updates through Voyage+ needs a version of numbers with dots, like "1.2.0" (four numbers at most). This one says "' + m.version + '".');
+  if (m.uses !== undefined) {
+    const wrong = Array.isArray(m.uses) ? m.uses.filter(u => USES.indexOf(u) < 0) : null;
+    if (!wrong || wrong.length) fail('"uses" can only name these: ' + USES.join(', ') + '.' + (wrong ? ' It names ' + wrong.map(u => JSON.stringify(u)).join(', ') + '.' : ''));
+  }
+  if (m.who !== undefined && m.who !== 'creator' && m.who !== 'player') fail('"who" is "creator" or "player". Leave it out if you are not sure.');
+  if (m.worlds !== undefined && (!Array.isArray(m.worlds) || m.worlds.some(w => typeof w !== 'string' || !w))) fail('"worlds" is a list of world ids.');
   checkUpdateBlock(m.update);
   const list = Array.isArray(m.files) ? m.files.map(String) : [];
   if (list.indexOf(m.entry) < 0) list.push(m.entry);
+  return list;
+}
+const notText = p => p + ' is not a text file. A module carries text only: put pictures and sounds in as base64 text inside a .js or .json file.';
+function readModule(dir) {
+  const mj = path.join(dir, 'module.json');
+  if (!fs.existsSync(mj)) fail('There is no module.json in ' + dir + '.');
+  const m = readJson(fs.readFileSync(mj)), list = checkManifest(m);
   for (const p of list) {
     if (/\.pem$/i.test(p) || /module_key_private/i.test(p)) fail('module.json lists ' + p + '. A private key never goes into a module.');
     if (p.indexOf('..') >= 0 || path.isAbsolute(p) || p.indexOf('\\') >= 0) fail('module.json lists ' + p + '. Files are named from the module folder, with "/".');
     if (!fs.existsSync(path.join(dir, p))) fail('module.json lists ' + p + ', and it is not there.');
+    if (!isText(fs.readFileSync(path.join(dir, p)))) fail(notText(p));
   }
   return { m, names: ['module.json'].concat(list) };
 }
@@ -127,6 +167,7 @@ function make(dir, out, o) {
   const { m, names } = readModule(dir);
   if (m.update.key !== publicOf(pem)) fail('"update.key" in module.json is not the public half of ' + o.key + '. Players\' copies would refuse this release.');
   const data = zip(names.map(n => ({ name: n, data: fs.readFileSync(path.join(dir, n)) })));
+  if (data.length > MAX_ZIP) fail('The zip is ' + Math.round(data.length / 1048576) + ' MB. Voyage+ takes at most 64 MB.');
   const file = m.id + '-' + m.version + '.zip';
   const list = Buffer.from(JSON.stringify({ voyagePlusModuleUpdate: 1, id: m.id, version: m.version, file: file, bytes: data.length, sha256: sha256(data), api: m.api, made: new Date().toISOString(), notes: String(o.notes || '') }, null, 2) + '\n', 'utf8');
   const sig = crypto.sign('sha256', list, { key: pem, dsaEncoding: 'ieee-p1363' }).toString('base64');
@@ -156,15 +197,23 @@ function check(dir, o) {
   if (data.length !== L.bytes || sha256(data) !== L.sha256) fail('The zip is not the one the list was made for. Make the release again; never change one of the three files alone.');
   const files = unzip(data);
   if (!files['module.json']) fail('The zip has no module.json.');
-  const m = JSON.parse(files['module.json'].toString('utf8'));
+  // the module inside, as a player's Voyage+ reads it
+  let m;
+  try {
+    m = readJson(files['module.json']);
+    for (const p of checkManifest(m)) {
+      if (!files[p]) fail('module.json lists ' + p + ', and it is not in the zip.');
+      if (!isText(files[p])) fail(notText(p));
+    }
+    if (data.length > MAX_ZIP) fail('The zip is over 64 MB.');
+  } catch (e) { fail('Players could not use this release. ' + e.message + ' Correct it, then make the release again into a new folder.'); }
   if (m.id !== L.id || m.version !== L.version) fail('The zip is ' + m.id + ' ' + m.version + ', the list says ' + L.id + ' ' + L.version + '.');
-  checkUpdateBlock(m.update);
   if (m.update.key !== pub) fail('The module inside names another key in "update.key".');
   for (const n of Object.keys(files)) if (/\.pem$/i.test(n) || /PRIVATE KEY/.test(files[n].slice(0, 200).toString('latin1'))) fail('The zip holds a private key (' + n + '). Do not publish it. Make a new key and a new release.');
   return { ok: true, id: L.id, version: L.version, zip: L.file, zip_bytes: L.bytes, files_in_the_zip: Object.keys(files).length, update_from: m.update.from, auto: m.update.auto === true };
 }
 
-module.exports = { keygen, make, check, zip, unzip, publicOf, LIST };
+module.exports = { keygen, make, check, zip, unzip, publicOf, LIST, USES };
 
 if (require.main === module) {
   const a = process.argv.slice(2), cmd = a[0], pos = [], o = {};
